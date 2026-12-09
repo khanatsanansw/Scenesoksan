@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#11100e">
+  <title>Scene ซ่อนสาร · Content Factory</title>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #11100e;
+      color: #eee9df;
+      font-family: 'Prompt', system-ui, -apple-system, sans-serif;
+      padding: 24px 16px 48px;
+    }
+    .wrap {
+      max-width: 560px;
+      margin: 0 auto;
+    }
+    .brand {
+      color: #d7ad62;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 4px 0 6px;
+      font-size: 24px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .sub {
+      margin: 0 0 20px;
+      font-size: 13px;
+      color: #aaa093;
+      line-height: 1.6;
+    }
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card {
+      display: block;
+      text-decoration: none;
+      background: #1b1916;
+      border: 1px solid #393126;
+      border-radius: 16px;
+      padding: 16px;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+    .card:hover {
+      border-color: #b58a46;
+    }
+    .card:active {
+      transform: scale(0.99);
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .station {
+      font-size: 11px;
+      font-weight: 600;
+      color: #e5c78f;
+      background: #393126;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+    .arrow {
+      color: #d7ad62;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #d7ad62;
+      margin-bottom: 4px;
+    }
+    .desc {
+      font-size: 13px;
+      color: #aaa093;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="brand">SCENE ซ่อนสาร</div>
+    <h1>Content Factory Hub</h1>
+    <p class="sub">เลือกสถานีที่ต้องการเปิดใช้งาน หรือกดเมนูเบราว์เซอร์เพื่อเพิ่มแต่ละหน้าลงหน้าจอหลักของมือถือ</p>
+
+    <div class="list">
+      <a class="card" href="https://khanatsanansw.github.io/Scenesoksan/planner-station-ready.html">
+        <div class="top">
+          <span class="station">STATION 01 · GEMINI</span>
+          <span class="arrow">→</span>
+        </div>
+        <div class="title">Planner &amp; Control Station</div>
+        <div class="desc">สร้างแผนงาน วาง Brief ส่งเข้าสายพาน ตรวจงาน และรวบรวมฟีดแบ็กปรับแผน</div>
+      </a>
+
+      <a class="card" href="https://khanatsanansw.github.io/Scenesoksan/studio-workspace-ready.html">
+        <div class="top">
+          <span class="station">STATION 02 · CLAUDE</span>
+          <span class="arrow">→</span>
+        </div>
+        <div class="title">Studio Workspace</div>
+        <div class="desc">รับงาน IN_PRODUCTION สร้าง Prompt เขียน/ตรวจเนื้อหา และส่งต่อ READY_TO_POST</div>
+      </a>
+
+      <a class="card" href="https://khanatsanansw.github.io/Scenesoksan/marketing-station-ready.html">
+        <div class="top">
+          <span class="station">STATION 03 · CHATGPT</span>
+          <span class="arrow">→</span>
+        </div>
+        <div class="title">Marketing Station</div>
+        <div class="desc">กรอก Metrics โพสต์ที่เผยแพร่แล้ว วิเคราะห์ผล และบันทึกสถานะ ANALYZED</div>
+      </a>
+    </div>
+  </main>
+</body>
+</html>
