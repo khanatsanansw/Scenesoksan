@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scene ซ่อนสาร · Studio Workspace</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<style>body{font-family:Prompt,system-ui,sans-serif}textarea,input,select{font:inherit}</style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen">
+<div id="app" class="mx-auto max-w-xl p-4 pb-28"></div>
+<div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-6 hidden rounded-full bg-zinc-100 text-zinc-900 px-4 py-2 text-sm z-50"></div>
+<script>
+const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbyA1kYqWndwAcmDvkk9mBGcu3MrvF2yOjOXbdta2qtOSsxIkBRJR0Rxz9tOGK-6YYR0/exec';
+const DEFAULT_TOKEN = 'scene2026';
+const $=s=>document.querySelector(s);
+const h=(t,a={},...c)=>{const e=document.createElement(t);for(const [k,v] of Object.entries(a)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v)}c.flat().forEach(x=>{if(x!=null&&x!==false)e.append(x instanceof Node?x:document.createTextNode(String(x)))});return e};
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let cfg=Object.assign({url:DEFAULT_URL,token:DEFAULT_TOKEN,studio:'https://claude.ai/artifact/HgLVos5Ep914yRNMHzTS89',tone:'formal',demo:false},LS.get('scene_ws_cfg_v2',{}));
+if(!cfg.url)cfg.url=DEFAULT_URL;
+if(!cfg.token)cfg.token=DEFAULT_TOKEN;
+let drafts=LS.get('scene_ws_drafts',{}),jobs=[],cur=null,view='list',msg='',busy=false,qcOk=false,tmr;
+const okUrl=u=>/^https:\/\/script\.google(usercontent)?\.com\//.test(u);
+const fd=s=>{const d=new Date(s);return isNaN(d)?String(s||''):d.toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})};
+const lines=t=>String(t||'').split(/(https:\/\/[^\s)]+)/).map((p,i)=>i%2?h('a',{href:p,target:'_blank',rel:'noopener',class:'underline text-amber-300 break-all'},p):p);
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.remove('hidden');clearTimeout(tmr);tmr=setTimeout(()=>e.classList.add('hidden'),2600)}
+async function copy(t){try{await navigator.clipboard.writeText(t);toast('คัดลอกแล้ว')}catch(e){const x=h('textarea',{},t);document.body.append(x);x.select();try{document.execCommand('copy');toast('คัดลอกแล้ว')}catch(_){toast('คัดลอกไม่ได้')}x.remove()}}
+const btn=(t,f,kind,label)=>h('button',{onclick:f,'aria-label':label||null,class:'rounded-xl px-4 py-3 text-sm font-medium disabled:opacity-40 '+(kind==='pri'?'bg-amber-300 text-zinc-950':'border border-zinc-600 text-zinc-100 bg-zinc-900')},t);
+const chip=(t,c)=>h('span',{class:'rounded-full px-2.5 py-0.5 text-xs '+(c||'bg-zinc-800 text-zinc-200')},t);
+function checks(j,t){const x=(t||'').trim(),P=x.split(/
+\s*
+/).filter(Boolean),body=P.filter(p=>!/^\s*(#|ภาพที่|โครงลำดับภาพ|ภาพประกอบจาก|เป็นการตีความ)/.test(p)),last=body.length?body[body.length-1]:'';
+const r=[['มีเนื้อหาครบ (อย่างน้อย 80 ตัวอักษร)',x.length>=80],['แบ่งย่อหน้าอ่านสบายตา (อย่างน้อย 3 ช่วง)',P.length>=3],['มีประโยคชวนคุยท้ายโพสต์',/[?？]|คอมเมนต์|บอกเรา|เล่าให้ฟัง|คิดเห็น/.test(last)],['มีแฮชแท็ก',/#\S+/.test(x)],['ไม่มีเครื่องหมายค้าง ([[ ]] / TODO / XXX)',!/\[\[|\]\]|TODO|XXX/.test(x)]];
+if(j.content_type==='Album Post')r.push(['มีโครงลำดับภาพ (ภาพที่ 1, 2 …)',/ภาพที่\s*1/.test(x)&&/ภาพที่\s*2/.test(x)]);
+if(j.content_type==='Reels')r.push(['มีบทพูดพร้อมช่วงเวลา',/\d{1,2}:\d{2}|วินาที/.test(x)]);
+return r}
+function prompt(j,t){const tone=cfg.tone==='casual'?'เป็นกันเอง อ่านลื่นเหมือนเล่าให้เพื่อนคอหนังคอเพลงฟัง':'ทางการแบบบทวิเคราะห์ในนิตยสารภาพยนตร์ สุภาพ น่าเชื่อถือ ไม่ใช้ภาษาพูดหรือสแลง';
+const rules='กติกา:
+- โทนภาษา: '+tone+'
+- อิงองค์ประกอบภาพและบริบทจริงเท่านั้น ห้ามแต่งเรื่องเกินภาพ ถ้าเป็นการตีความให้ใช้คำว่า น่าจะ/อาจ ห้ามอ้างเจตนาผู้กำกับเป็นข้อเท็จจริง
+- เว้นวรรคสบายตาสำหรับมือถือ แบ่งย่อหน้าสั้น ๆ
+- ปิดท้ายด้วยประโยคชวนคุย แล้วตามด้วยแฮชแท็ก 3-5 แท็ก
+'+(j.content_type==='Album Post'?'- ใส่โครงลำดับภาพ "ภาพที่ 1 …" ทุกภาพ พร้อมคำบรรยายสั้นของแต่ละภาพ
+':'')+(j.content_type==='Reels'?'- เขียนบทพูดพร้อมช่วงเวลา (เช่น 0:00-0:05) ความยาวรวม 30-45 วินาที
+':'')+'- ตอบเฉพาะข้อความ final_copy ที่พร้อมวาง (แคปชัน + โครงลำดับภาพ + แฮชแท็ก) ไม่ต้องมีคำอธิบายเพิ่ม';
+return ['คุณคือสถานีที่ 2 (Studio) ของโรงงานคอนเทนต์เพจ "Scene ซ่อนสาร" (วิเคราะห์ภาษาภาพของ MV/ภาพยนตร์)','งาน: '+j.post_id+' | ประเภท: '+j.content_type+' | กำหนดโพสต์: '+fd(j.publish_date),'โจทย์และมุมวิเคราะห์ (topic_angle):
+'+j.topic_angle,(t||'').trim()?'ฉบับร่างปัจจุบัน:
+'+t.trim():'',j.qc_notes?'QC สั่งแก้ตามนี้:
+'+j.qc_notes:'',rules].filter(Boolean).join('
+
+')}
+async function load(){busy=true;msg='';render();try{if(!okUrl(cfg.url))throw new Error('ตั้งค่า URL ของ Apps Script ก่อน');const r=await fetch(cfg.url+'?action=list&status=IN_PRODUCTION&token='+encodeURIComponent(cfg.token)),d=await r.json();if(!d.ok)throw new Error(d.error||'โหลดไม่สำเร็จ');jobs=d.rows}catch(e){msg='โหลดไม่สำเร็จ: '+e.message}busy=false;render()}
+async function push(j,fields){const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:cfg.token,post_id:j.post_id,fields,expected_status:'IN_PRODUCTION'})}),d=await r.json();
+if(!d.ok)throw new Error(d.error==='status_changed'?'งานนี้เปลี่ยนสถานะแล้ว กดโหลดใหม่':(d.error||'บันทึกไม่สำเร็จ'));Object.assign(j,fields)}
+const open=id=>{cur=id;qcOk=false;view='detail';msg='';render();scrollTo(0,0)};
+function card(j){const hasQ=!!(j.qc_notes||'').trim();return h('button',{onclick:()=>open(j.post_id),class:'w-full text-left rounded-2xl bg-zinc-900 border border-zinc-700 p-4 mb-3 active:bg-zinc-800'},
+h('div',{class:'flex items-center justify-between gap-2'},h('b',{class:'text-amber-300'},j.post_id),h('span',{class:'text-xs text-zinc-400'},fd(j.publish_date))),
+h('p',{class:'mt-1 text-sm text-zinc-200 line-clamp-2'},String(j.topic_angle||'').split('
+')[0]),
+h('div',{class:'mt-2 flex flex-wrap gap-2'},chip(j.content_type),hasQ?chip('มีบันทึก QC','bg-amber-900 text-amber-100'):chip('ใหม่'),(drafts[j.post_id]?chip('มีฉบับร่าง','bg-sky-900 text-sky-100'):null)))}
+function vList(){return h('div',{},
+h('div',{class:'flex items-center justify-between mb-4'},h('div',{},h('h1',{class:'text-xl font-semibold text-amber-300'},'Studio Workspace'),h('p',{class:'text-xs text-zinc-400'},'สถานีที่ 2 · งาน IN_PRODUCTION')),h('div',{class:'flex gap-2'},btn('↻',load,'sec','โหลดใหม่'),btn('⚙',()=>{view='settings';render()},'sec','ตั้งค่า'))),
+msg&&h('p',{class:'rounded-lg bg-red-950 border border-red-800 text-red-200 text-sm p-3 mb-3'},msg),
+busy&&h('p',{class:'text-zinc-400 text-sm'},'กำลังโหลด…'),
+(!busy&&!jobs.length&&!msg)&&h('p',{class:'text-zinc-400 text-sm'},'ยังไม่มีงานที่รอผลิต'),
+jobs.slice().sort((a,b)=>String(a.publish_date).localeCompare(String(b.publish_date))).map(card))}
+function vDetail(){const j=jobs.find(x=>x.post_id===cur);if(!j){view='list';return vList()}
+const ta=h('textarea',{rows:12,placeholder:'เขียนหรือวางแคปชัน + โครงลำดับภาพ + แฮชแท็ก ที่นี่',class:'w-full rounded-xl bg-zinc-900 border border-zinc-600 p-3 text-base leading-relaxed outline-none focus:border-amber-300',oninput:()=>{drafts[j.post_id]=ta.value;LS.set('scene_ws_drafts',drafts);upd()}},drafts[j.post_id]??j.final_copy??'');
+const ck=h('ul',{class:'text-sm space-y-1'}),cn=h('span',{class:'text-xs text-zinc-400'}),stMsg=h('p',{class:'text-sm text-red-300 mt-2'});
+const go=btn('บันทึกและส่งต่อ → READY_TO_POST',async()=>{go.disabled=true;stMsg.textContent='';try{await push(j,{final_copy:ta.value,status:'READY_TO_POST'});delete drafts[j.post_id];LS.set('scene_ws_drafts',drafts);jobs=jobs.filter(x=>x.post_id!==j.post_id);view='list';render();toast('ส่งต่อให้ Creator แล้ว')}catch(e){stMsg.textContent=e.message;upd()}},'pri');
+const dr=btn('บันทึกฉบับร่าง',async()=>{stMsg.textContent='';try{await push(j,{final_copy:ta.value});toast('บันทึกฉบับร่างแล้ว')}catch(e){stMsg.textContent=e.message}},'sec');
+const hasQ=!!(j.qc_notes||'').trim();
+function upd(){const r=checks(j,ta.value),pass=r.every(z=>z[1]);ck.replaceChildren(...r.map(([l,ok])=>h('li',{class:ok?'text-emerald-300':'text-zinc-300'},(ok?'✓ ':'○ ')+l)));cn.textContent=ta.value.length+' ตัวอักษร';go.disabled=!(pass&&(!hasQ||qcOk))}
+const el=h('div',{},
+h('div',{class:'flex items-center gap-3 mb-3'},btn('←',()=>{view='list';render()},'sec','กลับ'),h('div',{},h('b',{class:'text-amber-300 text-lg'},j.post_id),h('div',{class:'flex gap-2 mt-1'},chip(j.content_type),chip(fd(j.publish_date))))),
+h('section',{class:'rounded-2xl bg-zinc-900 border border-zinc-700 p-4 mb-3'},h('h2',{class:'text-sm font-semibold text-amber-300 mb-2'},'โจทย์และมุมวิเคราะห์ (topic_angle)'),h('p',{class:'whitespace-pre-wrap text-sm leading-relaxed'},lines(j.topic_angle))),
+hasQ&&h('section',{class:'rounded-2xl bg-amber-950 border border-amber-700 p-4 mb-3'},h('h2',{class:'text-sm font-semibold text-amber-200 mb-2'},'บันทึก QC ที่ต้องแก้ (qc_notes)'),h('p',{class:'whitespace-pre-wrap text-sm text-amber-50 leading-relaxed'},j.qc_notes),
+h('label',{class:'flex items-center gap-2 mt-3 text-sm'},h('input',{type:'checkbox',class:'h-5 w-5',onchange:e=>{qcOk=e.target.checked;upd()}}),'ฉันแก้ตามบันทึก QC ครบแล้ว')),
+h('section',{class:'mb-3'},h('div',{class:'flex items-center justify-between mb-2'},h('h2',{class:'text-sm font-semibold text-amber-300'},'เนื้อหาสำเร็จรูป (final_copy)'),cn),ta,
+h('div',{class:'flex flex-wrap gap-2 mt-2'},btn('Copy Prompt',()=>copy(prompt(j,ta.value)),'sec'),btn('วางจากคลิปบอร์ด',()=>navigator.clipboard.readText().then(t=>{ta.value=t;ta.dispatchEvent(new Event('input'))},()=>toast('วางไม่ได้ กดค้างที่ช่องแล้ววางเอง')),'sec'),(cfg.studio&&/^https:\/\//.test(cfg.studio))?h('a',{href:cfg.studio,target:'_blank',rel:'noopener',class:'rounded-xl px-4 py-3 text-sm font-medium border border-zinc-600 bg-zinc-900'},'เปิดสตูดิโอสไลด์'):null)),
+h('section',{class:'rounded-2xl bg-zinc-900 border border-zinc-700 p-4 mb-3'},h('h2',{class:'text-sm font-semibold text-amber-300 mb-2'},'เกณฑ์ผ่านงาน (ต้องผ่านครบก่อนส่งต่อ)'),ck),
+h('div',{class:'flex flex-wrap gap-2'},dr,go),stMsg);
+upd();return el}
+function vSet(){const f=(k,l,t,ph)=>h('label',{class:'block mb-3 text-sm'},l,h('input',{type:t||'text',value:cfg[k]||'',placeholder:ph||'',class:'mt-1 w-full rounded-xl bg-zinc-900 border border-zinc-600 p-3',oninput:e=>{cfg[k]=e.target.value.trim()}}));
+return h('div',{},h('div',{class:'flex items-center gap-3 mb-4'},btn('←',()=>{view='list';render()},'sec','กลับ'),h('h1',{class:'text-xl font-semibold text-amber-300'},'ตั้งค่า')),
+f('url','Apps Script Web App URL','url','https://script.google.com/macros/s/.../exec'),f('token','รหัสผ่านตัวกลาง (token)','password'),f('studio','ลิงก์สตูดิโอสไลด์ (https://)','url'),
+h('label',{class:'block mb-3 text-sm'},'โทนภาษาใน Copy Prompt',h('select',{class:'mt-1 w-full rounded-xl bg-zinc-900 border border-zinc-600 p-3',onchange:e=>{cfg.tone=e.target.value}},h('option',{value:'formal',selected:cfg.tone!=='casual'?'':null},'ทางการ (แนะนำ)'),h('option',{value:'casual',selected:cfg.tone==='casual'?'':null},'เป็นกันเอง'))),
+btn('บันทึกและโหลดงาน',()=>{LS.set('scene_ws_cfg_v2',cfg);view='list';load()},'pri'))}
+function render(){$('#app').replaceChildren(view==='settings'?vSet():view==='detail'?vDetail():vList())}
+load();
+</script>
+</body>
+</html>

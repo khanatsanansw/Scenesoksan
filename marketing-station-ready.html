@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#11100e">
+<title>Scene ซ่อนสาร | Marketing Station</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  body{background:#11100e;color:#eee9df;font-family:'Prompt',system-ui,sans-serif}
+  .panel{background:#1b1916;border:1px solid #393126;border-radius:16px}
+  .gold{color:#d7ad62}
+  .btn{background:#b58a46;color:#17120b;font-weight:700;border-radius:12px;padding:12px 16px}
+  .btn:disabled{opacity:.4}
+  .btn-outline{border:1px solid #494034;background:#151310;color:#eee9df;border-radius:10px;padding:8px 12px}
+  .field{width:100%;background:#11100e;border:1px solid #494034;border-radius:10px;padding:11px;color:white;outline:none;font:inherit}
+  .field:focus{border-color:#d7ad62}
+  .muted{color:#aaa093}
+  .tag{font-size:11px;padding:4px 9px;border-radius:20px;background:#393126;color:#e5c78f}
+</style>
+</head>
+<body class="min-h-screen pb-16">
+<header class="border-b border-[#393126] p-4 sticky top-0 bg-[#11100e]/95 backdrop-blur z-10">
+  <div class="max-w-2xl mx-auto flex justify-between items-center">
+    <div>
+      <div class="gold text-[11px] tracking-[3px] font-semibold">SCENE ซ่อนสาร</div>
+      <h1 class="text-lg font-bold">MARKETING STATION</h1>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="loadPosts()" class="btn-outline text-xs" title="รีเฟรช">↻</button>
+      <button onclick="toggleSettings()" class="btn-outline text-xs" title="ตั้งค่า">⚙ ตั้งค่า</button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-2xl mx-auto p-4 space-y-5">
+  <section id="settingsPanel" class="panel p-4 space-y-3 hidden">
+    <div class="flex justify-between items-center">
+      <h2 class="font-bold gold text-sm">ตั้งค่าการเชื่อมต่อฐานข้อมูลกลาง</h2>
+      <button onclick="toggleSettings()" class="text-xs muted underline">ปิด</button>
+    </div>
+    <div>
+      <label class="text-xs muted block mb-1">Google Apps Script Web App URL (ลงท้าย /exec)</label>
+      <input id="cfg_url" type="url" class="field text-sm">
+    </div>
+    <div>
+      <label class="text-xs muted block mb-1">API Token</label>
+      <input id="cfg_token" type="password" class="field text-sm">
+    </div>
+    <button onclick="saveSettings()" class="btn w-full text-sm">บันทึกการตั้งค่าและโหลดข้อมูล</button>
+  </section>
+
+  <section class="panel p-4">
+    <div class="flex justify-between items-center mb-3">
+      <h2 class="font-bold gold">Marketing Dashboard</h2>
+      <span class="tag">STATION 03</span>
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <div class="bg-[#11100e] rounded-xl p-3 border border-[#2a241c]">
+        <div class="muted text-xs">รอวิเคราะห์ (PUBLISHED)</div>
+        <div id="pendingCount" class="text-3xl gold font-bold mt-1">0</div>
+      </div>
+      <div class="bg-[#11100e] rounded-xl p-3 border border-[#2a241c]">
+        <div class="muted text-xs">วิเคราะห์แล้ว (ANALYZED)</div>
+        <div id="doneCount" class="text-3xl gold font-bold mt-1">0</div>
+      </div>
+    </div>
+    <p id="connection" class="text-xs muted mt-3">รอเชื่อมต่อฐานข้อมูล...</p>
+  </section>
+
+  <section>
+    <div class="flex justify-between items-center mb-3">
+      <h2 class="font-bold text-base">Published Content</h2>
+      <span class="tag">PUBLISHED</span>
+    </div>
+    <div id="postList" class="space-y-3">
+      <div class="panel p-5 text-center muted text-sm">กำลังโหลดข้อมูล...</div>
+    </div>
+  </section>
+
+  <section id="workArea" class="panel p-4 space-y-4 hidden">
+    <div class="flex justify-between items-start">
+      <div>
+        <div class="gold text-xs tracking-widest">SELECTED CONTENT</div>
+        <h2 id="selectedId" class="text-xl font-bold mt-1"></h2>
+        <p id="selectedTopic" class="text-sm muted mt-1 whitespace-pre-wrap"></p>
+      </div>
+      <button onclick="document.getElementById('workArea').classList.add('hidden')" class="btn-outline text-xs">✕</button>
+    </div>
+    <hr class="border-[#393126]">
+    <div>
+      <h3 class="font-bold gold mb-3 text-sm">01 / PERFORMANCE METRICS</h3>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <label class="text-xs muted">Reach<input id="reach" class="field mt-1.5 text-sm" type="number" min="0" step="1" placeholder="จำนวนการเข้าถึง"></label>
+        <label class="text-xs muted">Engagement<input id="engagement" class="field mt-1.5 text-sm" type="number" min="0" step="1" placeholder="ยอดมีส่วนร่วมรวม"></label>
+        <label class="text-xs muted">Followers เพิ่ม<input id="followers" class="field mt-1.5 text-sm" type="number" min="0" step="1" placeholder="ผู้ติดตามที่เพิ่ม"></label>
+      </div>
+      <p class="muted text-xs mt-2">Engagement คือยอดปฏิสัมพันธ์รวม เช่น Like, Comment และ Share</p>
+    </div>
+    <div class="bg-[#11100e] rounded-xl p-3 border border-[#2a241c]">
+      <div class="flex justify-between text-sm"><span class="muted">Engagement Rate</span><strong id="rate" class="gold">0.00%</strong></div>
+      <p class="muted text-xs mt-1">Engagement ÷ Reach × 100</p>
+    </div>
+    <button onclick="copyPrompt()" class="btn w-full text-sm">02 / COPY ANALYSIS PROMPT (ส่งให้ ChatGPT)</button>
+    <div>
+      <h3 class="font-bold gold mb-2 text-sm">03 / MARKETING FEEDBACK</h3>
+      <p class="muted text-xs mb-2">นำรายงานวิเคราะห์จาก ChatGPT มาวางที่นี่</p>
+      <textarea id="feedback" rows="8" class="field text-sm" placeholder="วางรายงานวิเคราะห์การตลาดและแนวทางสร้างรายได้ที่นี่..."></textarea>
+    </div>
+    <button onclick="submitAnalysis()" id="submitBtn" class="btn w-full text-sm">04 / SAVE FEEDBACK & ANALYZED</button>
+    <p class="muted text-xs text-center">ระบบจะบันทึก metrics_data และ marketing_feedback พร้อมเปลี่ยนสถานะเป็น ANALYZED</p>
+  </section>
+
+  <section class="panel p-4">
+    <h3 class="gold font-bold mb-2 text-xs">SYSTEM WORKFLOW</h3>
+    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+      <span class="tag">PUBLISHED</span><span class="muted">→</span>
+      <span class="tag">METRICS</span><span class="muted">→</span>
+      <span class="tag">ANALYSIS</span><span class="muted">→</span>
+      <span class="tag">ANALYZED</span><span class="muted">→</span>
+      <span class="tag">GEMINI PLANNER</span>
+    </div>
+  </section>
+  <div id="message" class="text-center text-sm gold" role="status"></div>
+</main>
+
+<script>
+const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbyA1kYqWndwAcmDvkk9mBGcu3MrvF2yOjOXbdta2qtOSsxIkBRJR0Rxz9tOGK-6YYR0/exec';
+const DEFAULT_TOKEN = 'scene2026';
+const LS_KEY = 'scene_marketing_cfg_v2';
+let cfg = Object.assign({ url: DEFAULT_URL, token: DEFAULT_TOKEN }, JSON.parse(localStorage.getItem(LS_KEY) || '{}'));
+if (!cfg.url) cfg.url = DEFAULT_URL;
+if (!cfg.token) cfg.token = DEFAULT_TOKEN;
+
+let posts = [];
+let selectedPost = null;
+
+function toggleSettings(forceOpen) {
+  const p = document.getElementById('settingsPanel');
+  const open = typeof forceOpen === 'boolean' ? forceOpen : p.classList.contains('hidden');
+  p.classList.toggle('hidden', !open);
+  if (open) {
+    document.getElementById('cfg_url').value = cfg.url || '';
+    document.getElementById('cfg_token').value = cfg.token || '';
+  }
+}
+
+function saveSettings() {
+  cfg.url = document.getElementById('cfg_url').value.trim() || DEFAULT_URL;
+  cfg.token = document.getElementById('cfg_token').value.trim() || DEFAULT_TOKEN;
+  localStorage.setItem(LS_KEY, JSON.stringify(cfg));
+  toggleSettings(false);
+  loadPosts();
+}
+
+async function apiGetAll() {
+  if (!cfg.url) {
+    toggleSettings(true);
+    throw new Error('กรุณาใส่ Web App URL และ API Token ในเมนูตั้งค่าก่อน');
+  }
+  const url = `${cfg.url}?action=list&token=${encodeURIComponent(cfg.token)}`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  const result = await response.json();
+  if (result.ok === false || result.success === false) {
+    throw new Error(result.message || result.error || 'API Error');
+  }
+  return result.rows || result.data || [];
+}
+
+async function apiPost(payload) {
+  const response = await fetch(cfg.url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(Object.assign({ token: cfg.token }, payload))
+  });
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  const result = await response.json();
+  if (result.ok === false || result.success === false) {
+    throw new Error(result.message || result.error || 'Save failed');
+  }
+  return result;
+}
+
+async function loadPosts() {
+  const list = document.getElementById('postList');
+  const conn = document.getElementById('connection');
+  conn.textContent = 'กำลังเชื่อมต่อฐานข้อมูล...';
+  try {
+    const allRows = await apiGetAll();
+    const rows = Array.isArray(allRows) ? allRows : [];
+    posts = rows.filter(p => p.status === 'PUBLISHED');
+    const analyzed = rows.filter(p => p.status === 'ANALYZED');
+    document.getElementById('doneCount').textContent = analyzed.length;
+    renderPosts();
+    conn.textContent = '● เชื่อมต่อฐานข้อมูลกลางสำเร็จ';
+  } catch (error) {
+    conn.textContent = '⚠ ' + error.message;
+    list.innerHTML = `<div class="panel p-4 text-amber-200 text-sm">${escapeHTML(error.message)}<p class="muted text-xs mt-1">กดปุ่ม "⚙ ตั้งค่า" ด้านบนเพื่อใส่ Web App URL และ API Token</p></div>`;
+  }
+}
+
+function renderPosts() {
+  const list = document.getElementById('postList');
+  document.getElementById('pendingCount').textContent = posts.length;
+  if (!posts.length) {
+    list.innerHTML = '<div class="panel p-5 text-center muted text-sm">ไม่มีโพสต์สถานะ PUBLISHED ที่รอวิเคราะห์</div>';
+    return;
+  }
+  list.innerHTML = posts.map(post => `
+    <button onclick="selectPost('${escapeAttr(post.post_id)}')" class="panel p-4 w-full text-left hover:border-[#b58a46] transition block">
+      <div class="flex justify-between gap-2">
+        <strong class="gold">${escapeHTML(post.post_id)}</strong>
+        <span class="tag">${escapeHTML(post.content_type || '-')}</span>
+      </div>
+      <p class="text-sm mt-2 line-clamp-2">${escapeHTML(post.topic_angle || 'ไม่มีรายละเอียด')}</p>
+      <div class="muted text-xs mt-2">${escapeHTML(post.publish_date || '')}</div>
+    </button>`).join('');
+}
+
+function selectPost(id) {
+  selectedPost = posts.find(p => String(p.post_id) === String(id));
+  if (!selectedPost) return;
+  document.getElementById('workArea').classList.remove('hidden');
+  document.getElementById('selectedId').textContent = selectedPost.post_id;
+  document.getElementById('selectedTopic').textContent = selectedPost.topic_angle || '';
+  ['reach', 'engagement', 'followers', 'feedback'].forEach(fid => document.getElementById(fid).value = '');
+  updateRate();
+  document.getElementById('workArea').scrollIntoView({ behavior: 'smooth' });
+}
+
+function getMetrics() {
+  return {
+    reach: Number(document.getElementById('reach').value),
+    engagement: Number(document.getElementById('engagement').value),
+    followers: Number(document.getElementById('followers').value)
+  };
+}
+
+function updateRate() {
+  const m = getMetrics();
+  document.getElementById('rate').textContent = (m.reach > 0 ? m.engagement / m.reach * 100 : 0).toFixed(2) + '%';
+}
+['reach', 'engagement', 'followers'].forEach(id => document.getElementById(id).addEventListener('input', updateRate));
+
+async function copyPrompt() {
+  if (!selectedPost) return;
+  const m = getMetrics();
+  if (!Number.isFinite(m.reach) || m.reach <= 0 || m.engagement < 0 || m.followers < 0) {
+    alert('กรุณากรอก Reach, Engagement และ Followers ให้เป็นตัวเลขไม่ติดลบ');
+    return;
+  }
+  const prompt = `# SCENE ซ่อนสาร — MARKETING ANALYSIS
+คุณคือฝ่ายการตลาดและวิเคราะห์การเติบโตของเพจ Scene ซ่อนสาร
+
+## POST INFORMATION
+Post ID: ${selectedPost.post_id}
+Publish Date: ${selectedPost.publish_date || ''}
+Content Type: ${selectedPost.content_type || ''}
+Topic Angle: ${selectedPost.topic_angle || ''}
+Final Copy:
+${selectedPost.final_copy || 'ไม่มีข้อมูล'}
+
+## PERFORMANCE METRICS
+Reach: ${m.reach}
+Engagement: ${m.engagement}
+Followers Gained: ${m.followers}
+Engagement Rate: ${(m.engagement / m.reach * 100).toFixed(2)}%
+
+## TASKS
+1. วิเคราะห์ผลโพสต์โดยแยกข้อเท็จจริงออกจากสมมติฐาน
+2. ระบุจุดแข็ง จุดอ่อน และข้อจำกัดของข้อมูล
+3. ประเมินหัวข้อ มุมวิเคราะห์ Hook, Caption และรูปแบบคอนเทนต์
+4. เสนอสิ่งที่ควรทำซ้ำ ทดลอง หรือหยุดทำ
+5. เสนอแนวทางสร้างรายได้ที่เหมาะกับเพจ พร้อมลำดับความเป็นไปได้
+6. จัดทำ Action Plan สำหรับโพสต์ถัดไป
+7. เขียน Feedback สำหรับ Gemini Planner ให้ปรับแผนได้ทันที
+
+## OUTPUT FORMAT
+A. PERFORMANCE SUMMARY
+B. STRENGTHS
+C. WEAKNESSES
+D. CONTENT OPTIMIZATION
+E. MONETIZATION OPPORTUNITIES
+F. NEXT CONTENT PLAN
+G. FEEDBACK TO GEMINI
+
+ห้ามแต่งข้อมูลที่ไม่มี ห้ามสรุปว่าโพสต์ดีหรือไม่ดีจากตัวเลขเดียวโดยไม่มีบริบท
+หากไม่มีข้อมูลเปรียบเทียบ ให้ระบุชัดเจน
+คำนึงถึงลิขสิทธิ์ MV และภาพยนตร์
+เขียนรายงานให้พร้อมบันทึกลง marketing_feedback`;
+
+  try {
+    await navigator.clipboard.writeText(prompt);
+    showMessage('คัดลอก Prompt สำเร็จ — นำไปวางใน ChatGPT ได้เลย');
+  } catch (error) {
+    const box = document.createElement('textarea');
+    box.value = prompt;
+    document.body.appendChild(box);
+    box.select();
+    const copied = document.execCommand('copy');
+    box.remove();
+    showMessage(copied ? 'คัดลอก Prompt แล้ว' : 'คัดลอกอัตโนมัติไม่ได้ กรุณาอนุญาต Clipboard');
+  }
+}
+
+async function submitAnalysis() {
+  if (!selectedPost) return;
+  const m = getMetrics();
+  const feedback = document.getElementById('feedback').value.trim();
+  const btn = document.getElementById('submitBtn');
+  if (!Number.isFinite(m.reach) || m.reach <= 0 || m.engagement < 0 || m.followers < 0) {
+    alert('กรุณากรอก Metrics ให้ถูกต้องและไม่ติดลบ');
+    return;
+  }
+  if (!feedback) {
+    alert('กรุณาวางผลวิเคราะห์ก่อนบันทึก');
+    return;
+  }
+  if (!confirm('ยืนยันบันทึก Metrics และ Feedback พร้อมเปลี่ยนสถานะเป็น ANALYZED?')) return;
+  btn.disabled = true;
+  btn.textContent = 'กำลังบันทึก...';
+  try {
+    await apiPost({
+      action: 'saveAnalysis',
+      post_id: selectedPost.post_id,
+      metrics_data: {
+        reach: m.reach,
+        engagement: m.engagement,
+        followers: m.followers,
+        engagement_rate: Number((m.engagement / m.reach * 100).toFixed(2)),
+        analyzed_at: new Date().toISOString()
+      },
+      marketing_feedback: feedback,
+      status: 'ANALYZED'
+    });
+    showMessage('บันทึกสำเร็จ — สถานะเปลี่ยนเป็น ANALYZED แล้ว');
+    document.getElementById('workArea').classList.add('hidden');
+    selectedPost = null;
+    await loadPosts();
+  } catch (error) {
+    alert('บันทึกไม่สำเร็จ: ' + error.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '04 / SAVE FEEDBACK & ANALYZED';
+  }
+}
+
+function showMessage(message) {
+  document.getElementById('message').textContent = message;
+}
+function escapeHTML(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function escapeAttr(value) {
+  return escapeHTML(value);
+}
+
+loadPosts();
+</script>
+</body>
+</html>

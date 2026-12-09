@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11100e">
+<title>Scene ซ่อนสาร · Planner Station</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  body { background:#11100e; color:#eee9df; font-family:'Prompt',system-ui,sans-serif; }
+  .panel { background:#1b1916; border:1px solid #393126; border-radius:16px; }
+  .gold { color:#d7ad62; }
+  .btn-gold { background:#b58a46; color:#17120b; font-weight:700; border-radius:12px; padding:11px 16px; transition:.15s; }
+  .btn-gold:active { transform:scale(.98); }
+  .btn-gold:disabled { opacity:.4; pointer-events:none; }
+  .btn-outline { border:1px solid #494034; background:#151310; color:#eee9df; border-radius:12px; padding:10px 14px; font-weight:500; }
+  .field { width:100%; background:#11100e; border:1px solid #494034; border-radius:10px; padding:11px; color:#fff; outline:none; font:inherit; }
+  .field:focus { border-color:#d7ad62; }
+  .muted { color:#aaa093; }
+  .tag { font-size:11px; padding:3px 10px; border-radius:999px; font-weight:500; }
+</style>
+</head>
+<body class="min-h-screen pb-24">
+
+<header class="border-b border-[#393126] p-4 sticky top-0 bg-[#11100e]/95 backdrop-blur z-20">
+  <div class="max-w-2xl mx-auto flex justify-between items-center">
+    <div>
+      <div class="gold text-[11px] tracking-[3px] font-semibold">SCENE ซ่อนสาร</div>
+      <h1 class="text-lg font-bold">PLANNER & CONTROL STATION</h1>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="loadJobs()" class="btn-outline text-xs py-2 px-3" title="รีเฟรช">↻</button>
+      <button onclick="switchTab('settings')" class="btn-outline text-xs py-2 px-3" title="ตั้งค่า">⚙</button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-2xl mx-auto p-4 space-y-4">
+  <div class="flex items-center justify-between text-xs px-1">
+    <span id="connStatus" class="muted">กำลังเตรียมระบบ...</span>
+    <span id="modeBadge" class="tag bg-[#393126] text-[#e5c78f]">STATION 01</span>
+  </div>
+
+  <nav class="grid grid-cols-3 gap-2 panel p-1.5">
+    <button id="tab-board" onclick="switchTab('board')" class="py-2.5 rounded-xl text-xs font-semibold bg-[#b58a46] text-[#17120b]">
+      📋 บอร์ดงาน (<span id="count-all">0</span>)
+    </button>
+    <button id="tab-create" onclick="switchTab('create')" class="py-2.5 rounded-xl text-xs font-semibold text-[#aaa093]">
+      ➕ สร้างแผนใหม่
+    </button>
+    <button id="tab-feedback" onclick="switchTab('feedback')" class="py-2.5 rounded-xl text-xs font-semibold text-[#aaa093]">
+      📊 ฟีดแบ็ก (<span id="count-fb">0</span>)
+    </button>
+  </nav>
+
+  <section id="view-board" class="space-y-4">
+    <div class="flex gap-1.5 overflow-x-auto pb-1 text-xs">
+      <button onclick="setFilter('ALL')" data-f="ALL" class="f-pill tag bg-[#d7ad62] text-[#17120b] shrink-0">ทั้งหมด</button>
+      <button onclick="setFilter('DRAFT_PLAN')" data-f="DRAFT_PLAN" class="f-pill tag bg-[#26221d] text-[#aaa093] shrink-0">ร่างแผน</button>
+      <button onclick="setFilter('IN_PRODUCTION')" data-f="IN_PRODUCTION" class="f-pill tag bg-[#26221d] text-[#aaa093] shrink-0">ส่ง Claude</button>
+      <button onclick="setFilter('READY_TO_POST')" data-f="READY_TO_POST" class="f-pill tag bg-[#26221d] text-[#aaa093] shrink-0">รอตรวจ/โพสต์</button>
+      <button onclick="setFilter('PUBLISHED')" data-f="PUBLISHED" class="f-pill tag bg-[#26221d] text-[#aaa093] shrink-0">โพสต์แล้ว</button>
+      <button onclick="setFilter('ANALYZED')" data-f="ANALYZED" class="f-pill tag bg-[#26221d] text-[#aaa093] shrink-0">วิเคราะห์แล้ว</button>
+    </div>
+    <div id="jobList" class="space-y-3"></div>
+  </section>
+
+  <section id="view-create" class="panel p-4 space-y-4 hidden">
+    <div class="flex justify-between items-center">
+      <h2 id="formTitle" class="font-bold gold text-base">สร้างตารางงานและ Brief ใหม่</h2>
+      <button id="cancelEditBtn" onclick="resetForm()" class="text-xs muted underline hidden">ยกเลิกการแก้ไข</button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="text-xs muted block mb-1">รหัสโพสต์ (post_id)</label>
+        <input id="f_post_id" class="field" placeholder="เช่น W1-P01">
+      </div>
+      <div>
+        <label class="text-xs muted block mb-1">ประเภท (content_type)</label>
+        <select id="f_content_type" class="field">
+          <option value="Album Post">Album Post (3-5 ภาพ)</option>
+          <option value="Trend Analysis">Trend Analysis (เกาะกระแส)</option>
+          <option value="Reels">Reels (30-45 วิ)</option>
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label class="text-xs muted block mb-1">วันและเวลาโพสต์ (publish_date)</label>
+      <input id="f_publish_date" type="datetime-local" class="field">
+    </div>
+
+    <div>
+      <div class="flex justify-between items-center mb-1">
+        <label class="text-xs muted">หัวข้อ + มุมวิเคราะห์ + ลิงก์ภาพ Drive (topic_angle)</label>
+        <button onclick="copyPlannerPrompt()" class="text-[11px] gold underline">Copy Prompt ให้ Gemini ช่วยคิด</button>
+      </div>
+      <textarea id="f_topic_angle" rows="6" class="field" placeholder="หัวข้อ: ...&#10;มุมวิเคราะห์: โทนสี / พร็อพ / ความหมายแฝง...&#10;ภาพวัตถุดิบ: https://drive.google.com/..."></textarea>
+    </div>
+
+    <div>
+      <label class="text-xs muted block mb-1">สถานะเริ่มต้น (status)</label>
+      <select id="f_status" class="field">
+        <option value="IN_PRODUCTION">IN_PRODUCTION (ส่งเข้าสายพาน Claude ทันที)</option>
+        <option value="DRAFT_PLAN">DRAFT_PLAN (เก็บเป็นร่างแผนไว้ก่อน)</option>
+      </select>
+    </div>
+
+    <button id="savePlanBtn" onclick="savePlan()" class="btn-gold w-full">บันทึกแผนงานลงฐานข้อมูล</button>
+  </section>
+
+  <section id="view-feedback" class="space-y-4 hidden">
+    <div class="panel p-4 space-y-3">
+      <h2 class="font-bold gold text-base">วงจรปรับแผนจากฝ่ายการตลาด (ChatGPT → Gemini)</h2>
+      <p class="text-xs muted leading-relaxed">รวบรวมโพสต์ที่มีสถานะ <span class="text-[#e5c78f]">ANALYZED</span> เพื่อให้คุณคัดลอกสรุปฟีดแบ็กทั้งหมดส่งให้ Gemini ปรับกลยุทธ์สัปดาห์ถัดไปในคลิกเดียว</p>
+      <button onclick="copyAllFeedbackPrompt()" class="btn-gold w-full text-sm">📋 COPY FEEDBACK PROMPT ส่งให้ GEMINI ปรับแผน</button>
+    </div>
+    <div id="feedbackList" class="space-y-3"></div>
+  </section>
+
+  <section id="view-settings" class="panel p-4 space-y-4 hidden">
+    <h2 class="font-bold gold text-base">ตั้งค่าการเชื่อมต่อฐานข้อมูลกลาง</h2>
+    <label class="flex items-center gap-2.5 text-sm bg-[#11100e] p-3 rounded-xl border border-[#393126]">
+      <input id="cfg_demo" type="checkbox" class="w-4 h-4 accent-[#d7ad62]">
+      <span>เปิดโหมดตัวอย่าง (Demo Mode)</span>
+    </label>
+    <div>
+      <label class="text-xs muted block mb-1">Google Apps Script Web App URL (ลงท้าย /exec)</label>
+      <input id="cfg_url" type="url" class="field">
+    </div>
+    <div>
+      <label class="text-xs muted block mb-1">API Token</label>
+      <input id="cfg_token" type="password" class="field">
+    </div>
+    <button onclick="saveSettings()" class="btn-gold w-full">บันทึกการตั้งค่าและเชื่อมต่อ</button>
+  </section>
+</main>
+
+<div id="detailModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-40 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div class="panel w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 space-y-4 rounded-b-none sm:rounded-2xl">
+    <div class="flex justify-between items-start gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span id="m_id" class="gold font-bold text-lg"></span>
+          <span id="m_status" class="tag"></span>
+        </div>
+        <div id="m_meta" class="text-xs muted mt-1"></div>
+      </div>
+      <button onclick="closeModal()" class="btn-outline py-1.5 px-3 text-xs">✕ ปิด</button>
+    </div>
+
+    <div class="bg-[#11100e] p-3.5 rounded-xl border border-[#393126] space-y-1.5">
+      <div class="text-xs gold font-semibold">โจทย์และมุมวิเคราะห์ (topic_angle)</div>
+      <div id="m_topic" class="text-sm whitespace-pre-wrap leading-relaxed"></div>
+    </div>
+
+    <div id="m_copy_box" class="bg-[#11100e] p-3.5 rounded-xl border border-[#393126] space-y-2 hidden">
+      <div class="flex justify-between items-center">
+        <span class="text-xs gold font-semibold">เนื้อหาจาก Claude (final_copy)</span>
+        <button onclick="copyFinalCopy()" class="text-xs gold underline">คัดลอกไปโพสต์</button>
+      </div>
+      <div id="m_copy" class="text-sm whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto"></div>
+    </div>
+
+    <div class="border-t border-[#393126] pt-3 space-y-3">
+      <div class="text-xs gold font-semibold">การจัดการและตรวจคุณภาพ (Creator / Planner Controls)</div>
+      <div>
+        <label class="text-xs muted block mb-1">บันทึกสั่งแก้ QC (qc_notes) — หากส่งกลับให้ Claude แก้</label>
+        <textarea id="m_qc" rows="2" class="field text-sm" placeholder="ระบุจุดที่ต้องการให้ Claude ปรับแก้..."></textarea>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="editCurrentJob()" class="btn-outline text-xs">✏️ แก้ไข Brief / วันเวลา</button>
+        <button onclick="sendBackToClaude()" class="btn-outline text-xs border-amber-700/70 text-amber-200">↩ ส่งกลับ Claude แก้ (IN_PRODUCTION)</button>
+      </div>
+      <button id="m_publish_btn" onclick="markAsPublished()" class="btn-gold w-full text-sm">
+        🚀 ตรวจผ่านและโพสต์แล้ว (เปลี่ยนเป็น PUBLISHED)
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="fixed left-1/2 -translate-x-1/2 bottom-6 hidden rounded-full bg-[#e5c78f] text-[#17120b] font-semibold px-4 py-2 text-xs shadow-lg z-50"></div>
+
+<script>
+const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbyA1kYqWndwAcmDvkk9mBGcu3MrvF2yOjOXbdta2qtOSsxIkBRJR0Rxz9tOGK-6YYR0/exec';
+const DEFAULT_TOKEN = 'scene2026';
+const LS_KEY = 'scene_planner_cfg_v2';
+let cfg = Object.assign({ url: DEFAULT_URL, token: DEFAULT_TOKEN, demo: false }, JSON.parse(localStorage.getItem(LS_KEY) || '{}'));
+if (!cfg.url) cfg.url = DEFAULT_URL;
+if (!cfg.token) cfg.token = DEFAULT_TOKEN;
+
+const STATUS_META = {
+  DRAFT_PLAN:    { label: 'ร่างแผน',       cls: 'bg-zinc-800 text-zinc-300' },
+  IN_PRODUCTION: { label: 'Claude ผลิต',   cls: 'bg-sky-950 text-sky-300 border border-sky-800' },
+  READY_TO_POST: { label: 'รอตรวจ/โพสต์', cls: 'bg-amber-950 text-amber-300 border border-amber-700' },
+  PUBLISHED:     { label: 'โพสต์แล้ว',    cls: 'bg-emerald-950 text-emerald-300 border border-emerald-800' },
+  ANALYZED:      { label: 'วิเคราะห์แล้ว', cls: 'bg-purple-950 text-purple-300 border border-purple-800' }
+};
+
+let jobs = [];
+let currentFilter = 'ALL';
+let editingId = null;
+let selectedJob = null;
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(window._t);
+  window._t = setTimeout(() => el.classList.add('hidden'), 2600);
+}
+
+function fmtDate(s) {
+  if (!s) return '-';
+  const d = new Date(s);
+  return isNaN(d) ? s : d.toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function switchTab(tab) {
+  ['board', 'create', 'feedback', 'settings'].forEach(t => {
+    document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+    const btn = document.getElementById('tab-' + t);
+    if (btn) {
+      btn.className = t === tab
+        ? 'py-2.5 rounded-xl text-xs font-semibold bg-[#b58a46] text-[#17120b]'
+        : 'py-2.5 rounded-xl text-xs font-semibold text-[#aaa093]';
+    }
+  });
+  if (tab === 'settings') {
+    document.getElementById('cfg_demo').checked = !!cfg.demo;
+    document.getElementById('cfg_url').value = cfg.url || '';
+    document.getElementById('cfg_token').value = cfg.token || '';
+  }
+}
+
+function saveSettings() {
+  cfg.demo = document.getElementById('cfg_demo').checked;
+  cfg.url = document.getElementById('cfg_url').value.trim() || DEFAULT_URL;
+  cfg.token = document.getElementById('cfg_token').value.trim() || DEFAULT_TOKEN;
+  localStorage.setItem(LS_KEY, JSON.stringify(cfg));
+  toast('บันทึกการตั้งค่าแล้ว');
+  switchTab('board');
+  loadJobs();
+}
+
+async function apiGet() {
+  if (!cfg.url) throw new Error('กรุณาตั้งค่า Web App URL ก่อน');
+  const res = await fetch(`${cfg.url}?action=list&token=${encodeURIComponent(cfg.token)}`);
+  const data = await res.json();
+  if (!data.ok && data.success === false) throw new Error(data.error || data.message || 'โหลดข้อมูลไม่สำเร็จ');
+  return data.rows || data.data || [];
+}
+
+async function apiPost(payload) {
+  const res = await fetch(cfg.url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(Object.assign({ token: cfg.token }, payload))
+  });
+  const data = await res.json();
+  if (!data.ok && data.success === false) throw new Error(data.error || data.message || 'บันทึกไม่สำเร็จ');
+  return data;
+}
+
+async function loadJobs() {
+  const conn = document.getElementById('connStatus');
+  conn.textContent = 'กำลังซิงก์ข้อมูล...';
+  try {
+    jobs = await apiGet();
+    conn.textContent = '● เชื่อมต่อ Google Sheets สำเร็จ';
+    renderAll();
+  } catch (err) {
+    conn.textContent = '⚠ ' + err.message;
+  }
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll('.f-pill').forEach(b => {
+    const active = b.dataset.f === f;
+    b.className = active
+      ? 'f-pill tag bg-[#d7ad62] text-[#17120b] shrink-0'
+      : 'f-pill tag bg-[#26221d] text-[#aaa093] shrink-0';
+  });
+  renderBoard();
+}
+
+function renderAll() {
+  document.getElementById('count-all').textContent = jobs.length;
+  const fbJobs = jobs.filter(j => j.status === 'ANALYZED' || (j.marketing_feedback && j.marketing_feedback.trim()));
+  document.getElementById('count-fb').textContent = fbJobs.length;
+  renderBoard();
+  renderFeedback(fbJobs);
+}
+
+function renderBoard() {
+  const box = document.getElementById('jobList');
+  const list = currentFilter === 'ALL' ? jobs : jobs.filter(j => j.status === currentFilter);
+  if (!list.length) {
+    box.innerHTML = `<div class="panel p-6 text-center text-sm muted">ไม่มีรายการงานในหมวดนี้</div>`;
+    return;
+  }
+  box.innerHTML = list.map(j => {
+    const st = STATUS_META[j.status] || { label: j.status, cls: 'bg-zinc-800 text-zinc-300' };
+    const firstLine = String(j.topic_angle || '').split('
+')[0];
+    return `
+      <button onclick="openDetail('${esc(j.post_id)}')" class="panel p-4 w-full text-left hover:border-[#b58a46] transition block space-y-2">
+        <div class="flex justify-between items-center gap-2">
+          <div class="flex items-center gap-2">
+            <span class="gold font-bold">${esc(j.post_id)}</span>
+            <span class="tag bg-[#26221d] text-[#e5c78f]">${esc(j.content_type || '-')}</span>
+          </div>
+          <span class="tag ${st.cls}">${st.label}</span>
+        </div>
+        <p class="text-sm line-clamp-2">${esc(firstLine || 'ไม่มีรายละเอียดหัวข้อ')}</p>
+        <div class="flex justify-between items-center text-xs muted">
+          <span>📅 ${fmtDate(j.publish_date)}</span>
+          ${j.status === 'READY_TO_POST' ? '<span class="text-amber-300 font-medium">พร้อมตรวจและโพสต์ →</span>' : ''}
+        </div>
+      </button>
+    `;
+  }).join('');
+}
+
+function renderFeedback(fbJobs) {
+  const box = document.getElementById('feedbackList');
+  if (!fbJobs.length) {
+    box.innerHTML = `<div class="panel p-6 text-center text-sm muted">ยังไม่มีรายงานฟีดแบ็กจาก Marketing Station</div>`;
+    return;
+  }
+  box.innerHTML = fbJobs.map(j => `
+    <div class="panel p-4 space-y-2">
+      <div class="flex justify-between items-center">
+        <span class="gold font-bold">${esc(j.post_id)} · ${esc(j.content_type)}</span>
+        <span class="text-xs muted">${fmtDate(j.publish_date)}</span>
+      </div>
+      <div class="text-xs text-[#e5c78f] bg-[#11100e] p-2.5 rounded-lg border border-[#393126] whitespace-pre-wrap">${esc(j.marketing_feedback)}</div>
+    </div>
+  `).join('');
+}
+
+async function savePlan() {
+  const post_id = document.getElementById('f_post_id').value.trim();
+  const content_type = document.getElementById('f_content_type').value;
+  const publish_date = document.getElementById('f_publish_date').value;
+  const topic_angle = document.getElementById('f_topic_angle').value.trim();
+  const status = document.getElementById('f_status').value;
+
+  if (!post_id || !topic_angle) {
+    alert('กรุณากรอก รหัสโพสต์ (post_id) และ หัวข้อ/มุมวิเคราะห์ (topic_angle)');
+    return;
+  }
+  const btn = document.getElementById('savePlanBtn');
+  btn.disabled = true;
+  btn.textContent = 'กำลังบันทึก...';
+  try {
+    await apiPost({
+      action: 'upsertPlan',
+      post_id,
+      fields: { post_id, publish_date, content_type, topic_angle, status }
+    });
+    toast(editingId ? 'อัปเดตแผนงานสำเร็จ' : 'สร้างแผนงานใหม่สำเร็จ');
+    resetForm();
+    switchTab('board');
+    await loadJobs();
+  } catch (err) {
+    alert('บันทึกไม่สำเร็จ: ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'บันทึกแผนงานลงฐานข้อมูล';
+  }
+}
+
+function resetForm() {
+  editingId = null;
+  document.getElementById('formTitle').textContent = 'สร้างตารางงานและ Brief ใหม่';
+  document.getElementById('cancelEditBtn').classList.add('hidden');
+  document.getElementById('f_post_id').disabled = false;
+  ['f_post_id', 'f_publish_date', 'f_topic_angle'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f_status').value = 'IN_PRODUCTION';
+}
+
+function openDetail(id) {
+  selectedJob = jobs.find(j => String(j.post_id) === String(id));
+  if (!selectedJob) return;
+  const st = STATUS_META[selectedJob.status] || { label: selectedJob.status, cls: 'bg-zinc-800' };
+  document.getElementById('m_id').textContent = selectedJob.post_id;
+  const stEl = document.getElementById('m_status');
+  stEl.textContent = st.label;
+  stEl.className = 'tag ' + st.cls;
+  document.getElementById('m_meta').textContent = `${selectedJob.content_type || '-'} · กำหนดโพสต์: ${fmtDate(selectedJob.publish_date)}`;
+  document.getElementById('m_topic').textContent = selectedJob.topic_angle || '-';
+  document.getElementById('m_qc').value = selectedJob.qc_notes || '';
+
+  const copyBox = document.getElementById('m_copy_box');
+  if (selectedJob.final_copy && selectedJob.final_copy.trim()) {
+    copyBox.classList.remove('hidden');
+    document.getElementById('m_copy').textContent = selectedJob.final_copy;
+  } else {
+    copyBox.classList.add('hidden');
+  }
+
+  document.getElementById('detailModal').classList.remove('hidden');
+}
+
+function closeModal() {
+  document.getElementById('detailModal').classList.add('hidden');
+  selectedJob = null;
+}
+
+function editCurrentJob() {
+  if (!selectedJob) return;
+  editingId = selectedJob.post_id;
+  document.getElementById('formTitle').textContent = 'แก้ไขแผนงาน: ' + selectedJob.post_id;
+  document.getElementById('cancelEditBtn').classList.remove('hidden');
+  document.getElementById('f_post_id').value = selectedJob.post_id;
+  document.getElementById('f_post_id').disabled = true;
+  document.getElementById('f_content_type').value = selectedJob.content_type || 'Album Post';
+  document.getElementById('f_publish_date').value = (selectedJob.publish_date || '').slice(0, 16);
+  document.getElementById('f_topic_angle').value = selectedJob.topic_angle || '';
+  document.getElementById('f_status').value = ['DRAFT_PLAN', 'IN_PRODUCTION'].includes(selectedJob.status) ? selectedJob.status : 'IN_PRODUCTION';
+  closeModal();
+  switchTab('create');
+}
+
+async function sendBackToClaude() {
+  if (!selectedJob) return;
+  const qc_notes = document.getElementById('m_qc').value.trim();
+  if (!qc_notes) {
+    alert('กรุณาพิมพ์จุดที่ต้องการแก้ไขในช่อง บันทึกสั่งแก้ QC ก่อนส่งกลับ');
+    return;
+  }
+  try {
+    await apiPost({
+      action: 'updateJob',
+      post_id: selectedJob.post_id,
+      fields: { qc_notes, status: 'IN_PRODUCTION' }
+    });
+    toast('ส่งกลับให้ Claude แก้ไขแล้ว');
+    closeModal();
+    await loadJobs();
+  } catch (err) {
+    alert('ส่งกลับไม่สำเร็จ: ' + err.message);
+  }
+}
+
+async function markAsPublished() {
+  if (!selectedJob) return;
+  if (!confirm(`ยืนยันว่าโพสต์งาน ${selectedJob.post_id} เรียบร้อยแล้ว และต้องการเปลี่ยนสถานะเป็น PUBLISHED?`)) return;
+  try {
+    await apiPost({
+      action: 'updateJob',
+      post_id: selectedJob.post_id,
+      fields: { status: 'PUBLISHED', qc_notes: '' }
+    });
+    toast('อัปเดตสถานะเป็น PUBLISHED แล้ว (พร้อมส่งต่อ Marketing)');
+    closeModal();
+    await loadJobs();
+  } catch (err) {
+    alert('อัปเดตไม่สำเร็จ: ' + err.message);
+  }
+}
+
+async function copyText(text, successMsg) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(successMsg);
+  } catch (_) {
+    const t = document.createElement('textarea');
+    t.value = text;
+    document.body.appendChild(t);
+    t.select();
+    document.execCommand('copy');
+    t.remove();
+    toast(successMsg);
+  }
+}
+
+function copyFinalCopy() {
+  if (selectedJob && selectedJob.final_copy) {
+    copyText(selectedJob.final_copy, 'คัดลอกแคปชันพร้อมโพสต์แล้ว');
+  }
+}
+
+function copyPlannerPrompt() {
+  const raw = document.getElementById('f_topic_angle').value.trim();
+  const type = document.getElementById('f_content_type').value;
+  const prompt = `# SCENE ซ่อนสาร — PLANNER BRIEF GENERATOR (สถานีที่ 1: Gemini)
+ช่วยจัดโครงสร้าง Brief สำหรับส่งต่อให้ฝ่ายผลิต (Claude) จากข้อมูลเบื้องต้นนี้:
+
+ประเภทโพสต์: ${type}
+วัตถุดิบ/ไอเดียเบื้องต้น:
+${raw || '(ใส่ชื่อ MV / ฉากที่สังเกตเห็น / ลิงก์ Drive)'}
+
+กรุณาสรุปออกมาในรูปแบบพร้อมวางลงช่อง topic_angle:
+หัวข้อ: [พาดหัวให้น่าค้นหา]
+มุมวิเคราะห์: [ระบุ 1-2 จุดเด่น เช่น โทนสี / พร็อพ / การจัดองค์ประกอบภาพ]
+ภาพวัตถุดิบ: [ลิงก์หรือลำดับภาพที่ควรใช้]`;
+  copyText(prompt, 'คัดลอก Prompt ให้ Gemini ช่วยจัด Brief แล้ว');
+}
+
+function copyAllFeedbackPrompt() {
+  const fbJobs = jobs.filter(j => j.marketing_feedback && j.marketing_feedback.trim());
+  if (!fbJobs.length) {
+    alert('ยังไม่มีข้อมูลฟีดแบ็กสำหรับสร้าง Prompt');
+    return;
+  }
+  const summary = fbJobs.map(j => `### ${j.post_id} (${j.content_type} | ${fmtDate(j.publish_date)})
+Metrics: ${j.metrics_data || '-'}
+Feedback:
+${j.marketing_feedback}`).join('
+
+---
+
+');
+  const prompt = `# SCENE ซ่อนสาร — STRATEGY ADJUSTMENT (Marketing Feedback → Gemini Planner)
+นี่คือรายงานผลลัพธ์และฟีดแบ็กจากฝ่ายการตลาด (ChatGPT) ของรอบที่ผ่านมา:
+
+${summary}
+
+จากข้อมูลจริงด้านบน ช่วยวางแผนตารางคอนเทนต์รอบถัดไป 3 โพสต์ โดยระบุ:
+1. แนวทางปรับหัวข้อและมุมวิเคราะห์ตามจุดที่เวิร์ก
+2. วันและเวลาโพสต์ที่แนะนำ
+3. ร่าง topic_angle ของแต่ละโพสต์เพื่อให้ฉันนำไปกรอกลง Planner Station ได้ทันที`;
+  copyText(prompt, 'คัดลอก Feedback Prompt ส่งให้ Gemini แล้ว');
+}
+
+loadJobs();
+</script>
+</body>
+</html>
